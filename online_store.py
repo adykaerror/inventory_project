@@ -224,4 +224,4 @@ def rev ():
             continue
 
 rev()
-print("\nTHANKS FOR VISITING ☺️")
+print("\nTHANKS FOR VISITING ")
