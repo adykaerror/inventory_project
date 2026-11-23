@@ -1,3 +1,16 @@
+import mysql.connector
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+db = mysql.connector.connect(
+    host = "localhost",
+    user = "root",
+    password = os.getenv("DB_PASSWORD"),
+    database="store_db"
+)
+
 print ("\nWelcome to our grocery store ☺️")
 
 inventory = {
@@ -37,12 +50,29 @@ def home ():
             Store().selecting(home,choice)
         elif choice == 3:
             Store().selecting(home,choice)
+        elif choice == 4:
+            history(choice)
         return choice
     else:
         print("\nwrong input")
         home()
 
-def confirmation ():
+def confirmation():
+    cursor = db.cursor()
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS products(
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name char(50),
+    amount_paid INT,
+    quantity INT
+    )""")
+    for item in cart:
+        cursor.execute("""INSERT INTO products(name ,quantity, amount_paid) values (%s,%s,%s)""",
+        (item['product'],
+        item['quantity'],
+        item["price"]*item["quantity"])
+        )
+    db.commit()
     print ("\n!ORDER PLACED! 🥳")
 
 class Payment():
@@ -222,6 +252,14 @@ def rev ():
         elif review not in "YyNn":
             print ("\nwrong input")
             continue
+
+def history (choice):
+    if choice == 4 :   
+        cursor = db.cursor()
+        cursor.execute("""SELECT * from products""")
+        data = cursor.fetchall()
+        for datas in data:
+            print(datas)
 
 rev()
 print("\nTHANKS FOR VISITING ")
