@@ -10,8 +10,17 @@ db = mysql.connector.connect(
     password = os.getenv("DB_PASSWORD"),
     database="store_db"
 )
+cursor = db.cursor()
 
 print ("\nWelcome to our grocery store ☺️")
+
+cursor.execute("""CREATE TABLE if not exists inventory (
+auto_increament pid int primary key,
+product char(50),
+price int,
+qnt int
+)""")
+
 
 inventory = {
     1:{"apple  🍎":{"price":20,           "qnt":100}},
@@ -28,8 +37,9 @@ def home ():
     print ("press 2 to open cart")
     print ("press 3 to exit the stor")
     print ("press 4 to open order history")
+    print ("press 5 to add items to inventory")
     choice = (input("\nPlease enter your choice:"))
-    if choice.isdigit() and choice in ["1","2","3","4"]:
+    if choice.isdigit() and choice in ["1","2","3","4","5"]:
         choice = int(choice)
         if choice == 1:
             print ("-"* 30)
@@ -41,10 +51,10 @@ def home ():
                 print(f"product:{product_name}")
                 print(f"price:{price}")
                 print(f"available quantity:{quantity}")
-                print ("-"* 30)
+            print ("-"* 30)
             print("\nTo add an item to cart write the item no.")
-            print("write order to place order of selected products")
-            print("write back to get back to home page or exit to exit store")
+            print("write 'order' to place order of selected products")
+            print("write 'back' to get back to home page or exit to exit store")
             Store().selecting(home,choice)
         elif choice == 2:
             Store().selecting(home,choice)
@@ -52,13 +62,30 @@ def home ():
             Store().selecting(home,choice)
         elif choice == 4:
             history(choice)
+        elif choice == 5:
+            stock_refil()
         return choice
     else:
         print("\nwrong input")
         home()
 
+def stock_refil():
+    product_name = int(input("Name the product:"))
+    product_price = int(input("Price of product:"))
+    quantity = int(input("Tell the quantity:"))
+    cursor.execute(f"""INSERT IN TABLE inventory (product ,price, qnt) values ({product_name},{product_price},{quantity})""")
+    cursor.execute("""SELECT * from inventory""")
+    print ("\n product added")
+    refil_exit = str(input("Wanna add more products (y/n)"))
+    if refil_exit in ["y","Y"]:
+        stock_refil()
+    elif refil_exit in ["n","N"]:
+        home()
+    else:
+        print("wrong input")
+        home()
+
 def confirmation():
-    cursor = db.cursor()
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS products(
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -91,7 +118,7 @@ class Payment():
                 print("-"*30)
             tell = str (input("Confirm your booking (y/n):"))
             if tell == "y" or tell == "Y":
-                Payment().ask(self.bill,home,choice)
+                Payment().payment_method(self.bill,home,choice)
                 break
             elif tell == "n" or tell == "N":
                 Store().selecting(home,choice)
@@ -100,7 +127,7 @@ class Payment():
                 print ("\nwrong input")
                 continue
 
-    def ask (self,bill,home,choice):
+    def payment_method (self,bill,home,choice):
         while True :
             print ("1. Cash on deliver\n2. UPI \n3. Card \n4. back") 
             pay =(input("please enter your mode of payment or choice:"))
@@ -184,7 +211,7 @@ class Store ():
                 itm_no = (input("\nPlease choose your product's or choice:"))
                 if itm_no.isdigit() and int(itm_no) in self.inventory:
                     num= int(itm_no)
-                    product_name=next(iter(self.inventory[num]))
+                    product_name=next(iter(self.inventory[num]))#  insted of defalt take value from sql table
                     price=(self.inventory[num][product_name]["price"])
                     quantity = (input ("please enter the quantity:"))
                     if quantity.isdigit():
@@ -231,8 +258,7 @@ class Store ():
             else:
                 print("\nwrong input")
                 home()
-            
-home()
+        
 
 def rev ():
     while True :
@@ -256,10 +282,44 @@ def rev ():
 def history (choice):
     if choice == 4 :   
         cursor = db.cursor()
-        cursor.execute("""SELECT * from products""")
-        data = cursor.fetchall()
-        for datas in data:
-            print(datas)
+        try :
+            (cursor.execute("""SELECT * from products"""))
+            data = cursor.fetchall()
+        except (mysql.connector.errors.ProgrammingError):
+            print ("No data to show")
+            home()
+        print("\npress 1 to view order history")
+        print("press 2 to delete the history")
+        print("press 3 to get back to home page")
+        customer_intent = int(input("\ntell your choice:"))
+        if customer_intent == 1:
+            print ("\nyour history of orders are:")
+            for datas in data:
+                print("-"*30)
+                print(datas)
+        elif customer_intent == 2:
+            print ("\nyour history of orders were:")
+            for datas in data:
+                print("-"*30)
+                print(datas)
+            history_delition = str (input("Are u sure u wanna clear the history? (y/n)"))
+            if history_delition in ["y","Y"]:
+                cursor.execute("""DROP TABLES products""")
+                print ("\nhistory cleared!!")
+                home()
+            else:
+                history(choice)
+        elif customer_intent == 3:
+            home()    
+        else :
+            print("wrong input please choose valid option")
+            history(choice)
+        ask_customer = str(input("wanna exit store? (y/n)"))
+        if ask_customer in ["y","Y"]:
+            pass
+        else:
+            home()
 
+home()
 rev()
 print("\nTHANKS FOR VISITING ")
