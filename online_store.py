@@ -15,27 +15,28 @@ cursor = db.cursor()
 print ("\nWelcome to our grocery store ☺️")
 
 cursor.execute("""CREATE TABLE if not exists inventory (
-auto_increament pid int primary key,
+pid int auto_increment primary key,
 product char(50),
 price int,
 qnt int
 )""")
 
-
-inventory = {
-    1:{"apple  🍎":{"price":20,           "qnt":100}},
-    2:{"banana  🍌":{"price": 25,         "qnt":60}},
-    3:{"milk  🥛":{"price": 25,           "qnt":50}},
-    4:{"choclate  🍫":{"price":20,        "qnt":100}},          
-    5:{"egg  🥚":{"price":20,             "qnt":40}}
-}
+# inventory = {
+#     1:{"apple  🍎":{"price":20,           "qnt":100}},
+#     2:{"banana  🍌":{"price": 25,         "qnt":60}},
+#     3:{"milk  🥛":{"price": 25,           "qnt":50}},
+#     4:{"choclate  🍫":{"price":20,        "qnt":100}},          
+#     5:{"egg  🥚":{"price":20,             "qnt":40}}
+# }
 
 cart =[]
 
 def home ():
+    cursor.execute("""SELECT * FROM inventory""")
+    available = cursor.fetchall()
     print ("\npress 1 to see the available items")
     print ("press 2 to open cart")
-    print ("press 3 to exit the stor")
+    print ("press 3 to exit the store")
     print ("press 4 to open order history")
     print ("press 5 to add items to inventory")
     choice = (input("\nPlease enter your choice:"))
@@ -43,15 +44,8 @@ def home ():
         choice = int(choice)
         if choice == 1:
             print ("-"* 30)
-            for pid,info in inventory.items():
-                product_name = next(iter(info))
-                price = info[product_name]['price']
-                quantity = info[product_name]['qnt']
-                print({pid})
-                print(f"product:{product_name}")
-                print(f"price:{price}")
-                print(f"available quantity:{quantity}")
-            print ("-"* 30)
+            print (available)
+            print ("-"* 30) 
             print("\nTo add an item to cart write the item no.")
             print("write 'order' to place order of selected products")
             print("write 'back' to get back to home page or exit to exit store")
@@ -59,7 +53,7 @@ def home ():
         elif choice == 2:
             Store().selecting(home,choice)
         elif choice == 3:
-            Store().selecting(home,choice)
+            return
         elif choice == 4:
             history(choice)
         elif choice == 5:
@@ -70,11 +64,14 @@ def home ():
         home()
 
 def stock_refil():
-    product_name = int(input("Name the product:"))
+    product_name = str(input("Name the product:"))
     product_price = int(input("Price of product:"))
     quantity = int(input("Tell the quantity:"))
-    cursor.execute(f"""INSERT IN TABLE inventory (product ,price, qnt) values ({product_name},{product_price},{quantity})""")
+    cursor.execute(f"""INSERT INTO inventory (product ,price, qnt) values ('{product_name}',{product_price},{quantity})""")
+    db.commit()
     cursor.execute("""SELECT * from inventory""")
+    adding_conf = cursor.fetchall()
+    print (adding_conf)
     print ("\n product added")
     refil_exit = str(input("Wanna add more products (y/n)"))
     if refil_exit in ["y","Y"]:
@@ -94,11 +91,8 @@ def confirmation():
     quantity INT
     )""")
     for item in cart:
-        cursor.execute("""INSERT INTO products(name ,quantity, amount_paid) values (%s,%s,%s)""",
-        (item['product'],
-        item['quantity'],
-        item["price"]*item["quantity"])
-        )
+        cursor.execute("INSERT INTO products(name ,quantity, amount_paid) values(%s,%s,%s)", 
+        (item["product"],item['quantity'],item["price"]*item["quantity"]))
     db.commit()
     print ("\n!ORDER PLACED! 🥳")
 
@@ -203,48 +197,49 @@ class Payment():
 
 class Store ():
     def __init__ (self):
-        self.inventory = inventory
         self.cart = cart
     def selecting(self,home,choice):
+        cursor.execute ("""SELECT pid FROM inventory""")
+        item_avail = (id[0] for id in cursor.fetchall())      
         while True :
             if choice == 1:
                 itm_no = (input("\nPlease choose your product's or choice:"))
-                if itm_no.isdigit() and int(itm_no) in self.inventory:
-                    num= int(itm_no)
-                    product_name=next(iter(self.inventory[num]))#  insted of defalt take value from sql table
-                    price=(self.inventory[num][product_name]["price"])
-                    quantity = (input ("please enter the quantity:"))
-                    if quantity.isdigit():
-                        quantity = int (quantity)
-                        if num in self.inventory and quantity < self.inventory[num][product_name]["qnt"]:
-                            self.inventory[num][product_name]["qnt"] -= quantity
-                            if len(self.cart) != 0:
-                                for item in self.cart:
-                                    if item["product"] == product_name:
-                                        item["quantity"] += quantity
-                                    else:
-                                        continue
-                            else:
-                                self.cart.append({"product" : product_name,
-                                "quantity":quantity,
-                                "price":price
-                                })
-                                print("item added to cart!")
-                            self.product = product_name
-                            self.price   = price
-                            self.quantity=quantity
-                            continue
-                        else :
-                            print("\nnot enough stock")
-                            continue
-                    else:
-                        print("\nwrong input or not enough stock")
+                if itm_no.isdigit() and int(itm_no) in item_avail :
+                    num = int(itm_no)
+                    cursor.execute(f"""SELECT product FROM inventory where pid = {num}""")
+                    product_name = cursor.fetchone()
+                    cursor.execute(f"""SELECT price FROM inventory where pid = {num}""")
+                    price = cursor.fetchone()
+                    cursor.execute(f"""SELECT qnt FROM inventory where pid = {num}""")
+                    quantity = cursor.fetchone()
+                    asked_qnt = int (input ("Tell the quantity u want:"))
+                    if quantity[0] >= asked_qnt:
+                        cursor.execute(f"""UPDATE inventory SET qnt = qnt - {asked_qnt} where pid = {num}""")
+                        db.commit()
+                        if len(self.cart) != 0:
+                            for item in self.cart:
+                                if item["product"] == product_name[0]:
+                                    item["quantity"] += asked_qnt
+                                else:
+                                    continue
+                        else:
+                            self.cart.append({"product" : product_name[0],
+                            "quantity":asked_qnt,
+                            "price":price[0]
+                            })
+                            print("item added to cart!")
+                        self.product = product_name[0]
+                        self.price   = price[0]
+                        self.quantity=quantity[0]
+                        continue
+                    else :
+                        print("\nnot enough stock")
                         continue
                 elif itm_no == "order":
                         Payment().bill(home,choice)
                         return "price" ,"quantity","product"
                 elif itm_no == "back":
-                    home()
+                    return home()
                 elif itm_no == "exit":
                     break
                 else:
@@ -259,7 +254,6 @@ class Store ():
                 print("\nwrong input")
                 home()
         
-
 def rev ():
     while True :
         review = str(input("\nWhould u like to review us🤗 (y/n):"))
