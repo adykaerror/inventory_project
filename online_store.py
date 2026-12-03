@@ -8,7 +8,7 @@ db = mysql.connector.connect(
     host = "localhost",
     user = "root",
     password = os.getenv("DB_PASSWORD"),
-    database="store_db"
+    database = "store_db"
 )
 cursor = db.cursor()
 
@@ -44,7 +44,8 @@ def home ():
         choice = int(choice)
         if choice == 1:
             print ("-"* 30)
-            print (available)
+            for prod in available:
+                print (prod)
             print ("-"* 30) 
             print("\nTo add an item to cart write the item no.")
             print("write 'order' to place order of selected products")
