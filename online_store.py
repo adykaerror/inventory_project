@@ -68,7 +68,8 @@ def stock_refil():
     product_name = str(input("Name the product:"))
     product_price = int(input("Price of product:"))
     quantity = int(input("Tell the quantity:"))
-    cursor.execute(f"""INSERT INTO inventory (product ,price, qnt) values ('{product_name}',{product_price},{quantity})""")
+    cursor.execute("""INSERT INTO inventory (product ,price, qnt) values (%s,%s,%s)""",
+    (product_name,product_price,quantity))
     db.commit()
     cursor.execute("""SELECT * from inventory""")
     adding_conf = cursor.fetchall()
