@@ -95,6 +95,8 @@ def confirmation():
     for item in cart:
         cursor.execute("INSERT INTO products(name ,quantity, amount_paid) values(%s,%s,%s)", 
         (item["product"],item['quantity'],item["price"]*item["quantity"]))
+        cursor.execute("""UPDATE inventory SET qnt = qnt - (%s) where pid = (%s)""",
+        (item['quantity'],item["pid"]))
     db.commit()
     print ("\n!ORDER PLACED! 🥳")
 
@@ -216,8 +218,6 @@ class Store ():
                     quantity = cursor.fetchone()
                     asked_qnt = int (input ("Tell the quantity u want:"))
                     if quantity[0] >= asked_qnt:
-                        cursor.execute(f"""UPDATE inventory SET qnt = qnt - {asked_qnt} where pid = {num}""")
-                        db.commit()
                         if len(self.cart) != 0:
                             for item in self.cart:
                                 if item["product"] == product_name[0]:
@@ -225,7 +225,8 @@ class Store ():
                                 else:
                                     continue
                         else:
-                            self.cart.append({"product" : product_name[0],
+                            self.cart.append({"pid" : num,
+                            "product" : product_name[0],
                             "quantity":asked_qnt,
                             "price":price[0]
                             })
